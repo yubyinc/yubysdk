@@ -1,9 +1,23 @@
-// NuGet repo: Microsoft.ML.OnnxRuntime.DirectML
+// ONNX Runtime backend for htdemucs.onnx.
+// Windows: DirectML on the GPU. ONNX Runtime package: NuGet Microsoft.ML.OnnxRuntime.DirectML.
+// Linux: CUDA on an NVIDIA GPU, required (no CPU fallback). ONNX Runtime package: the onnxruntime-linux-x64-gpu (or -aarch64-gpu) release,
+//        with libonnxruntime_providers_shared.so and libonnxruntime_providers_cuda.so next to libonnxruntime.so, plus the CUDA and cuDNN
+//        versions that ONNX Runtime release is built for.
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
 #ifdef _WIN32
 #include <Windows.h>
-#include <onnxruntime_c_api.h> 
-#include <onnxruntime_float16.h>
 #include <dml_provider_factory.h>
+#else
+#include <cstdio>
+#endif
+#include <onnxruntime_c_api.h>
+#include <onnxruntime_float16.h>
+#include <algorithm>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <memory>
+#include <new>
 #include "./demucsbackend.h"
 
 struct Float16 : onnxruntime_float16::Float16Impl<Float16> {
@@ -39,8 +53,12 @@ struct DemucsONNX {
 
     bool check(OrtStatus *status) const {
         if (!status) return true;
+#ifdef _WIN32
         OutputDebugStringA(api->GetErrorMessage(status));
         OutputDebugStringA("\n");
+#else
+        fprintf(stderr, "Demucs: %s\n", api->GetErrorMessage(status));
+#endif
         api->ReleaseStatus(status);
         return false;
     }
@@ -53,14 +71,8 @@ struct DemucsONNX {
 
         std::unique_ptr<OrtSessionOptions, decltype(api->ReleaseSessionOptions)> options(rawOptions, api->ReleaseSessionOptions);
         if (!check(api->SetSessionGraphOptimizationLevel(options.get(), ORT_ENABLE_ALL))) return false;
-        if (!check(api->DisableMemPattern(options.get()))) return false;
         if (!check(api->SetSessionExecutionMode(options.get(), ORT_SEQUENTIAL))) return false;
-        if (!check(api->AddSessionConfigEntry(options.get(), "ep.dml.disable_graph_fusion", "1"))) return false;
-
-        const OrtDmlApi *directML = nullptr;
-        if (!check(api->GetExecutionProviderApi("DML", ORT_API_VERSION, reinterpret_cast<const void **>(&directML)))) return false;
-        OrtDmlDeviceOptions deviceOptions = { HighPerformance, Gpu };
-        if (!check(directML->SessionOptionsAppendExecutionProvider_DML2(options.get(), &deviceOptions)) && !check(directML->SessionOptionsAppendExecutionProvider_DML(options.get(), 0))) return false;
+        if (!appendGPU(options.get())) return false;
         if (!check(api->CreateSession(environment, modelPath.c_str(), options.get(), &session))) return false;
 
         OrtAllocator *allocator = nullptr;
@@ -70,7 +82,7 @@ struct DemucsONNX {
 
         std::unique_ptr<OrtMemoryInfo, decltype(api->ReleaseMemoryInfo)> memory(rawMemory, api->ReleaseMemoryInfo);
         constexpr int64_t inputShapes[2][4] = {{1, 4, numBins, numFrames}, {1, 2, segmentLength}};
-        constexpr int64_t outputShapes[2][4] = {{1, 16, numBins, numFrames}, {1, 8, segmentLength}};
+        constexpr int64_t outputShapes[2][4] = {{1, 12, numBins, numFrames}, {1, 6, segmentLength}};
 
         for (size_t i = 0; i < 2; i++) {
             ONNXTensorElementDataType inputType, outputType;
@@ -87,6 +99,25 @@ struct DemucsONNX {
         }
         return true;
     }
+
+#ifdef _WIN32
+    bool appendGPU(OrtSessionOptions *options) const {
+        if (!check(api->DisableMemPattern(options))) return false; // DirectML requires this
+        const OrtDmlApi *directML = nullptr;
+        if (!check(api->GetExecutionProviderApi("DML", ORT_API_VERSION, reinterpret_cast<const void **>(&directML)))) return false;
+        OrtDmlDeviceOptions deviceOptions = { HighPerformance, Gpu };
+        return check(directML->SessionOptionsAppendExecutionProvider_DML2(options, &deviceOptions)) || check(directML->SessionOptionsAppendExecutionProvider_DML(options, 0));
+    }
+#else
+    bool appendGPU(OrtSessionOptions *options) const {
+        OrtCUDAProviderOptionsV2 *cudaOptions = nullptr;
+        if (!check(api->CreateCUDAProviderOptions(&cudaOptions))) return false;
+        std::unique_ptr<OrtCUDAProviderOptionsV2, decltype(api->ReleaseCUDAProviderOptions)> cuda(cudaOptions, api->ReleaseCUDAProviderOptions);
+        const char *keys[] = { "device_id" }, *values[] = { "0" };
+        if (!check(api->UpdateCUDAProviderOptions(cuda.get(), keys, values, 1))) return false;
+        return check(api->SessionOptionsAppendExecutionProvider_CUDA_V2(options, cuda.get()));
+    }
+#endif
 
     bool tensorType(OrtAllocator *allocator, bool input, const char *name, ONNXTensorElementDataType *type, bool *half) {
         for (size_t i = 0; i < 2; i++) {
@@ -132,7 +163,7 @@ struct DemucsONNX {
 
 void *InitBackend(const std::filesystem::path &modelPath) {
     DemucsONNX *backend = new (std::nothrow) DemucsONNX;
-    if (backend->initialize(modelPath)) return backend; else delete backend;
+    if (backend && backend->initialize(modelPath)) return backend; else delete backend;
     return nullptr;
 }
 

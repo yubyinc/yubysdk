@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Yuby Demucs Stems Demo</title>
+    <link rel="icon" href="data:,">
+    <style>
+        :root { color-scheme: dark; --bg: #121417; --card: #1b1e23; --line: #2b3038; --text: #e6e8eb; --dim: #8b929c; --accent: #5aa9ff; --good: #4cc38a; --bad: #ff6b6b; --stft: #f5b14c; --model: #5aa9ff; --istft: #b38cff; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+        main { max-width: 860px; margin: 0 auto; padding: 32px 20px 48px; }
+        h1 { font-size: 22px; margin: 0 0 4px; }
+        h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 0 0 14px; font-weight: 600; }
+        p.lead { color: var(--dim); margin: 0 0 20px; }
+        section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin-bottom: 16px; }
+        button, .file { background: #2a2f37; color: var(--text); border: 1px solid #3a404a; border-radius: 6px; padding: 7px 14px; font: inherit; cursor: pointer; }
+        button:hover:not(:disabled), .file:hover { border-color: var(--accent); }
+        button:disabled { opacity: .45; cursor: default; }
+        button.primary { background: var(--accent); color: #08111d; border-color: var(--accent); font-weight: 600; }
+        .file input { display: none; }
+        .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        #status { margin-top: 12px; color: var(--dim); min-height: 21px; }
+        .good { color: var(--good); }
+        .bad { color: var(--bad); }
+        .speed { font-size: 44px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+        .speedrow { display: flex; gap: 18px; align-items: center; margin-bottom: 14px; }
+        #speedtext { color: var(--dim); }
+        #bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--line); margin: 6px 0 8px; }
+        #bar .stft { background: var(--stft); } #bar .model { background: var(--model); } #bar .istft { background: var(--istft); }
+        .legend { display: flex; gap: 16px; color: var(--dim); font-size: 12px; margin-bottom: 12px; }
+        .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }
+        table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+        th, td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+        th:first-child, td:first-child { text-align: left; }
+        th { color: var(--dim); font-weight: 500; font-size: 12px; }
+        dl { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 14px 0 0; }
+        dt { color: var(--dim); }
+        dd { margin: 0; }
+        #track { font-weight: 600; }
+        .badge { font-size: 12px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--dim); }
+        .badge.good { border-color: var(--good); }
+        #position { flex: 1; min-width: 200px; }
+        #time { font-variant-numeric: tabular-nums; color: var(--dim); min-width: 90px; text-align: right; }
+        #strips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 18px; }
+        .strip { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 6px; border: 1px solid var(--line); border-radius: 8px; }
+        .strip label { font-weight: 600; }
+        .strip .value { color: var(--dim); font-variant-numeric: tabular-nums; font-size: 12px; }
+        .strip input { writing-mode: vertical-lr; direction: rtl; height: 140px; accent-color: var(--accent); }
+        .meter { width: 8px; height: 60px; background: var(--line); border-radius: 4px; position: relative; overflow: hidden; }
+        .meter div { position: absolute; bottom: 0; left: 0; right: 0; height: 0; background: var(--good); transition: height 40ms linear; }
+    </style>
+</head>
+<body>
+<main>
+    <h1>Yuby Player with real-time Demucs stems</h1>
+    <p class="lead">HTDemucs runs in LiteRT.js on WebGPU. The Yuby Player separates the track while it plays.</p>
+
+    <section>
+        <div class="row"><button id="start" class="primary">Start</button><span class="dim">Loads the model, benchmarks it and starts the audio.</span></div>
+        <div id="status"></div>
+    </section>
+
+    <section>
+        <h2>Benchmark</h2>
+        <div class="speedrow"><div id="speed" class="speed">–</div><div id="speedtext"></div></div>
+        <div id="bar"></div>
+        <div class="legend"><span><i style="background:var(--stft)"></i>STFT (CPU, Yuby FFT)</span><span><i style="background:var(--model)"></i>Model: upload, WebGPU, readback</span><span><i style="background:var(--istft)"></i>iSTFT + mixdown (CPU)</span></div>
+        <table>
+            <thead><tr><th></th><th>STFT</th><th>Model</th><th>iSTFT</th><th>Total</th><th>Speed</th></tr></thead>
+            <tbody id="runs"></tbody>
+        </table>
+        <dl>
+            <dt>GPU</dt><dd id="adapter">–</dd>
+            <dt>WebGPU check</dt><dd id="gpucheck">–</dd>
+            <dt>Model</dt><dd id="loadinfo">–</dd>
+        </dl>
+    </section>
+
+    <section>
+        <h2>Player</h2>
+        <div class="row">
+            <button id="demotrack" disabled>Demo track</button>
+            <label class="file">Open audio file…<input id="file" type="file" accept="audio/*" disabled></label>
+            <span id="track"></span>
+            <span id="stemsstate" class="badge">no track</span>
+        </div>
+        <div class="row" style="margin-top:14px">
+            <button id="play" disabled>Play</button>
+            <input id="position" type="range" min="0" max="1" value="0" disabled>
+            <span id="time">0:00 / 0:00</span>
+        </div>
+        <div id="strips"></div>
+        <dl>
+            <dt>Segments</dt><dd id="livesegments">0</dd>
+            <dt>Last segment</dt><dd id="livelast">–</dd>
+            <dt>Average speed</dt><dd id="liveavg">–</dd>
+        </dl>
+    </section>
+</main>
+<script type="module" src="demo.js"></script>
+</body>
+</html>

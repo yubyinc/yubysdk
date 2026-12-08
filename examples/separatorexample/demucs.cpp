@@ -12,6 +12,26 @@
 #include <cstdlib>
 #include <cstring>
 
+#if defined(__GNUC__) || defined(__clang__)
+typedef unsigned int __attribute__((may_alias)) floatBits;
+#else
+typedef unsigned int floatBits;
+#endif
+
+static inline bool isDigitalSilence(const float *samples, int count) {
+    const floatBits *u = (const floatBits *)samples;
+    unsigned int bits = 0;
+    for (int n = 0; n < count; n++) bits |= u[n] & 0x7FFFFFFF;
+    return bits == 0;
+}
+
+static inline bool hasNanOrInfinity(const float *values, int count) {
+    const floatBits *u = (const floatBits *)values;
+    unsigned int bits = 0;
+    for (int n = 0; n < count; n++) bits |= (u[n] & 0x7F800000) + 0x00800000;
+    return (bits & 0x80000000) != 0;
+}
+
 static inline void fillSplitForward(float *rp, float *ip, const float *window, int dst, const float *src, int count) {
     if ((dst & 1) && (count > 0)) {
         ip[dst >> 1] = src[0] * window[dst];
@@ -214,6 +234,11 @@ struct DemucsSingleton {
     }
     
     bool processSegment(const float *left, const float *right, float *result) {
+        if (isDigitalSilence(left, segmentLength) && isDigitalSilence(right, segmentLength)) {
+            memset(result, 0, 32 * segmentLength);
+            return true;
+        }
+
         forwardSTFT(left, 0);
         forwardSTFT(right, 1);
         float *waveformData = GetWaveformDataPointer(backend);
@@ -221,12 +246,21 @@ struct DemucsSingleton {
         memcpy(waveformData + segmentLength, right, segmentLength * 4);
         if (!Process(backend)) return false;
         
-        for (int stem = 0; stem < 4; stem++) {
+        for (int stem = 0; stem < 3; stem++) {
             GetLeft(backend, stem, ireal, iimag, result + stem * 2 * segmentLength);
             inverseSpec(ireal, iimag, result + stem * 2 * segmentLength);
             GetRight(backend, stem, ireal, iimag, result + stem * 2 * segmentLength + segmentLength);
             inverseSpec(ireal, iimag, result + stem * 2 * segmentLength + segmentLength);
         }
+
+        // "other" is the residual
+        float *s0 = result + 0 * segmentLength, *s1 = result + 2 * segmentLength, *s2 = result + 4 * segmentLength, *s3 = result + 6 * segmentLength;
+        int n = segmentLength;
+        while (n--) *s3++ = *left++ - (*s0++ + *s1++ + *s2++);
+        n = segmentLength;
+        while (n--) *s3++ = *right++ - (*s0++ + *s1++ + *s2++);
+
+        if (hasNanOrInfinity(result, 4 * 2 * segmentLength)) memset(result, 0, 32 * segmentLength);
         return true;
     }
     
@@ -262,7 +296,7 @@ struct DemucsSingleton {
             
             if (ii->bufferedInputFrames < segmentLength) continue;
             if (!processSegment(ii->inputLeft, ii->inputRight, ii->result)) return -1;
-            static const int si[4] = { 1, 2, 3, 0 };
+            static const int si[4] = { 1, 2, 0, 3 };
             
             for (int stem = 0; stem < 4; stem++) {
                 short int *dst = oo + outputChannelOffset * si[stem] + produced * 2;
