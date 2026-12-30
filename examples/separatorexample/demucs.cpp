@@ -287,7 +287,7 @@ struct DemucsSingleton {
                 unsigned int consumeFrames = (unsigned int)((segmentLength - ii->bufferedInputFrames) * yuby::Get(ii->resampler, yuby::PlaybackRate)) + 1;
                 if (consumeFrames > numInputFrames) consumeFrames = numInputFrames;
                 numInputFrames -= consumeFrames;
-                yuby::Process(ii->resampler, (const float *)input, NULL, ii->result, 0, consumeFrames);
+                yuby::Process(ii->resampler, NULL, (const float *)input, ii->result, 0, consumeFrames); // 16-bit input as sidechain
                 input += consumeFrames * 2;
                 unsigned int framesCreated = (unsigned int)yuby::Get(ii->resampler, yuby::FramesCreated);
                 yuby::deinterleave(ii->result, ii->inputLeft + ii->bufferedInputFrames, ii->inputRight + ii->bufferedInputFrames, framesCreated, 1.0f);

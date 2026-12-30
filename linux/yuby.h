@@ -33,7 +33,8 @@ enum Parameter: unsigned int { InvalidParameter = 0,
     AttackSeconds = 87, HoldSeconds = 88, ReleaseSeconds = 89, MaxDelayMs = 90, DelayMs = 91, LookAheadMs = 92, FirstBeatMs = 93, PositionMs = 94, DisplayPositionMs = 95, DisplayPositionSeconds = 96, BendOffsetMs = 97, PositionAfterSlipModeMs = 98, DurationMs = 99, DurationSeconds = 100, MsElapsedSinceLastBeat = 101, StartMs = 102, DecelerateSeconds = 103, SlipMs = 104, MsRemainingToSyncEvent = 105, PlaySynchronizedToMs = 106, PitchBendHoldMs = 107, CachePositionMs = 108,
     Octave = 109, FilterB0 = 110, FilterB1 = 111, FilterB2 = 112, FilterA1 = 113, FilterA2 = 114, PitchShiftCents = 115,
     DurationFrames = 116, InputFramesNeeded = 117, PositionFrames = 118, PositionFramesPrecise = 119, FramesCreated = 120, AdvanceFrames = 121, LatencyFrames = 122, FramesPerPacket = 123, ID3FrameDataSizeBytes = 124, ImageSizeBytes = 125, StartOffsetBytes = 126,
-    TurntableBreak = 127, StartScratch = 128, JogTouchEnd = 129, JogTick = 130, JogTouchBegin = 131, MsDifference = 132, Loop = 133, MinTimeStretchRate = 134, MaxTimeStretchRate = 135, NegativeSeconds = 136, BufferSizeSeconds = 137, Initialize = 138
+    TurntableBreak = 127, StartScratch = 128, JogTouchEnd = 129, JogTick = 130, JogTouchBegin = 131, MsDifference = 132, Loop = 133, MinTimeStretchRate = 134, MaxTimeStretchRate = 135, NegativeSeconds = 136, BufferSizeSeconds = 137, Initialize = 138, NumPhrases = 139,
+    PhaseCorrectionPercent = 140, AnalyzePercent = 141
 };
 YUBYFUNCTION double Get(void *yubyObject, Parameter p, double arg0 = 0.0, double arg1 = 0.0);
 YUBYFUNCTION bool Set(void *yubyObject, Parameter p, double value, double arg0 = 0.0, double arg1 = 0.0, double arg2 = 0.0, double arg3 = 0.0);
@@ -45,14 +46,18 @@ YUBYFUNCTION const char *GetString(void *yubyObject, StringParameter p);
 YUBYFUNCTION char *GetStringTakeOwnership(void *yubyObject, StringParameter p);
 
 enum DataParameter: unsigned int { InvalidDataParameter = 0,
-    Image = 1, ID3FrameData = 2, OverviewWaveform = 3, AverageWaveform = 4, PeakWaveform = 5, LowWaveform = 6, MidWaveform = 7, HighWaveform = 8
+    Image = 1, ID3FrameData = 2, AverageWaveform = 4, PeakWaveform = 5, LowWaveform = 6, MidWaveform = 7, HighWaveform = 8, BeatTimes = 9, BeatIndexes = 10,
+    PhraseStartSeconds = 11, PhraseTypes = 12, PhraseEnergyPercents = 13, PhraseConfidencies = 14, PhraseSingings = 15
 };
 YUBYFUNCTION void *GetData(void *yubyObject, DataParameter p);
 YUBYFUNCTION void *GetDataTakeOwnership(void *yubyObject, DataParameter p);
 
+static const char *const PhraseNames[14] = {"Intro", "Outro", "Buildup", "Drop", "Groove", "Breakdown", "Pre-Chorus", "Post-Chorus", "Chorus", "Verse", "Bridge", "Break", "Instrumental", "Trim"};
+
 YUBYFUNCTION void Open(void *yubyObject, const char *url, unsigned int flags = 0, unsigned char *cancel = 0);
 YUBYFUNCTION bool Process(void *yubyObject, const float *input, const float *sidechain, float *output, unsigned int samplerateHz, unsigned int numFrames, unsigned char numStereoChannels = 1);
 
+YUBYFUNCTION void SetBeatGrid(void *player, const double *beatTimesSeconds, unsigned int numBeats, unsigned int firstBeatIndex = 1, unsigned int quantum = 4);
 YUBYFUNCTION void SetColorFx(void *yubyObject, void *yubyFxObject);
 YUBYFUNCTION void AddToTracklist(void *recorder, const char *artist, const char *title, int becameAudibleSeconds, bool takeOwnership);
 

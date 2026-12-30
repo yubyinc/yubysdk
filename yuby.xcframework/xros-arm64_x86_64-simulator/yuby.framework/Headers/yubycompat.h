@@ -284,7 +284,7 @@ public:
     ~Resampler() { yuby::Delete(obj); }
     int process(short int *input, float *output, int numberOfFrames, bool reverse = false, bool highQuality = false, float rateAdd = 0.0f) {
         YubySetParameters(obj, { yuby::Reverse, reverse ? 1.0 : 0.0 }, { yuby::HighQuality, highQuality ? 1.0 : 0.0 }, { yuby::PlaybackRateIncrease, rateAdd });
-        return yuby::Process(obj, (const float *)input, NULL, output, 0, numberOfFrames) ? (int)yuby::Get(obj, yuby::FramesCreated) : 0;
+        return yuby::Process(obj, NULL, (const float *)input, output, 0, numberOfFrames) ? (int)yuby::Get(obj, yuby::FramesCreated) : 0;
     }
 private:
     Resampler(const Resampler&);
@@ -380,13 +380,14 @@ public:
     void process(float *input, unsigned int numberOfFrames, int lengthSeconds = -1) { yuby::Process(obj, (const float *)input, NULL, NULL, 0, numberOfFrames); }
     void makeResults(float minimumBpm, float maximumBpm, float knownBpm, float aroundBpm, bool getBeatgridStartMs, float aroundBeatgridStartMs, bool makeOverviewWaveform, bool makeLowMidHighWaveforms, bool getKeyIndex) {
         YubySetParameters(obj, { yuby::MinBPM, minimumBpm }, { yuby::MaxBPM, maximumBpm }, { yuby::BeatsPerMinute, knownBpm }, { yuby::FirstBeatMs, aroundBeatgridStartMs });
+        while (yuby::Get(obj, yuby::AnalyzePercent) < 1);
         peakDb = (float)yuby::Get(obj, yuby::PeakDecibel);
         averageDb = (float)yuby::Get(obj, yuby::AverageDecibel);
         loudpartsAverageDb = (float)yuby::Get(obj, yuby::LoudPartsAverageDecibel);
         bpm = (float)yuby::Get(obj, yuby::BeatsPerMinute);
         if (getBeatgridStartMs) beatgridStartMs = (float)yuby::Get(obj, yuby::FirstBeatMs);
         if (getKeyIndex) keyIndex = (int)yuby::Get(obj, yuby::KeyIndex);
-        overviewSize = (int)yuby::Get(obj, yuby::DurationSeconds);
+        overviewSize = 0;
         waveformSize = (int)yuby::Get(obj, yuby::DurationFrames);
     }
     unsigned char *getPeakWaveform(bool takeOwnership = false) { return takeOwnership ? (unsigned char *)yuby::GetDataTakeOwnership(obj, yuby::PeakWaveform) : (unsigned char *)yuby::GetData(obj, yuby::PeakWaveform); }
@@ -395,7 +396,7 @@ public:
     unsigned char *getMidWaveform(bool takeOwnership = false) { return takeOwnership ? (unsigned char *)yuby::GetDataTakeOwnership(obj, yuby::MidWaveform) : (unsigned char *)yuby::GetData(obj, yuby::MidWaveform); }
     unsigned char *getHighWaveform(bool takeOwnership = false) { return takeOwnership ? (unsigned char *)yuby::GetDataTakeOwnership(obj, yuby::HighWaveform) : (unsigned char *)yuby::GetData(obj, yuby::HighWaveform); }
     unsigned char *getNotes(bool takeOwnership = false) { return NULL; }
-    char *getOverviewWaveform(bool takeOwnership = false) { return takeOwnership ? (char *)yuby::GetDataTakeOwnership(obj, yuby::OverviewWaveform) : (char *)yuby::GetData(obj, yuby::OverviewWaveform); }
+    char *getOverviewWaveform(bool takeOwnership = false) { return NULL; }
 private:
     Analyzer(const Analyzer&);
     Analyzer& operator=(const Analyzer&);

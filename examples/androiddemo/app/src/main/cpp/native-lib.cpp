@@ -79,8 +79,8 @@ static void analyzerDemo(const std::string &mp3path) {
     free(floatbuf);
     free(pcmbuf);
 
-    // get some useful information
     if (success) {
+        while (yuby::Get(analyzer, yuby::AnalyzePercent) < 1.0);
         __android_log_print(ANDROID_LOG_INFO, "YubyDemo", "bpm: %f", yuby::Get(analyzer, yuby::BeatsPerMinute));
         __android_log_print(ANDROID_LOG_INFO, "YubyDemo", "loudness: %f dB", yuby::Get(analyzer, yuby::LoudPartsAverageDecibel));
     }

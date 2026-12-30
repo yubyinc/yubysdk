@@ -13,6 +13,7 @@ export type YubyFunctions = {
     GetData: (yubyObject:number, p:number) => number;
     GetDataTakeOwnership: (yubyObject:number, p:number) => number;
     Set: (yubyObject:number, p:number, value:number, arg0:number, arg1:number, arg2:number, arg3:number) => boolean;
+    SetBeatGrid: (player:number, beatTimesSeconds:number, numBeats:number, firstBeatIndex:number, quantum:number) => void;
     SetColorFx: (yubyObject:number, yubyFxObject:number) => void;
     Process: (yubyObject:number, input:number, sidechain:number, output:number, samplerateHz:number, numFrames:number, numStereoChannels:number) => boolean;
     Open: (yubyObject:number, url:number, flags:number, cancel:number) => void;

@@ -350,7 +350,13 @@
             "description": "A complete audio player with all the features of a Pioneer CDJ, including looping, scratching, jog wheel handling, tempo with time stretching, pitch shifting, stem separation, synchronization and more.",
             "parameters": [
                 {   "Parameter": "PlaybackRate", "Get": true, "Set": true, "min": 0.00001, "default": 1,
-                    "description": "Playback rate."
+                    "description": "Playback speed. On a fluid grid, this speed resumes when auto tempo control (sync) ends."
+                },
+                {   "Parameter": "NumBeats", "Get": true, "Set": false, "min": 0, "default": 0,
+                    "description": "Beat count from SetBeatGrid, or 0 for a fixed grid."
+                },
+                {   "Parameter": "PhaseCorrectionPercent", "Get": true, "Set": true, "min": 0, "max": 5, "default": 0,
+                    "description": "Fixed grid following a master with fluid beatgrid: largest speed change in percent that closes the beat phase difference. 0 is off."
                 },
                 {   "Parameter": "TimeStretching", "Get": true, "Set": true, "min": 0, "max": 1, "default": 1,
                     "description": "Time-stretching on/off."
@@ -359,13 +365,13 @@
                     "description": "Amount of formant correction."
                 },
                 {   "Parameter": "OriginalBPM", "Get": true, "Set": true, "min": 0, "max": 300, "default": 0,
-                    "description": "Original bpm of the current music. There is no auto-bpm detection inside, this must be set to a correct value for syncing. Any value below 20 will be automatically set to 0. Default: 0 (no bpm value known)."
+                    "description": "Nominal track tempo and fixed grid tempo. Values below 20 become zero."
                 },
                 {   "Parameter": "FixDoubleOrHalfBPM", "Get": true, "Set": true, "min": 0, "max": 1, "default": 0,
                     "description": "If set to 1 and playbackRate is above 1.4 or below 0.6, it will sync the tempo as half or double. Default: 0 (off)."
                 },
                 {   "Parameter": "FirstBeatMs", "Get": true, "Set": true, "default": 0,
-                    "description": "Start position of the beatgrid in milliseconds. Must be set to a correct value for syncing."
+                    "description": "Start of the fixed grid in milliseconds."
                 },
                 {   "Parameter": "DefaultQuantum", "Get": true, "Set": true, "min": 0, "default": 1,
                     "description": "Sets the quantum for quantized synchronization. Example: 4 means 4 beats."
@@ -438,7 +444,8 @@
                     "description": "Which beat has just happened. Possible values: 0 (unknown), 1 - 1.999: first beat, 2 - 2.999: second beat, 3 - 3.999: third beat, 4 - 4.999: fourth beat."
                 },
                 {   "Parameter": "Phase", "Get": true, "Set": true, "min": -1, "max": 1, "default": -1,
-                    "description": "Phase for quantized synchronization, between 0 (beginning of the quantum) and 1 (end of the quantum), or -1 if unknown."
+                    "description": "Phase for quantized synchronization, between 0 (beginning of the quantum) and 1 (end of the quantum), or -1 if unknown.",
+                    "GetArg0": "1: include the pitch bend offset, for a master deck synchronized to another player."
                 },
                 {   "Parameter": "Quantum", "Get": true, "Set": true, "min": 0, "default": 0,
                     "description": "Quantum for quantized synchronization, such as 2 for two beats, 4 for four beats, etc..."
@@ -761,33 +768,39 @@
         },
         {
             "ObjectType": "Analyzer",
-            "description": "Performs bpm, beatgrid, key, loudness and peak detection. Provides waveform data (150 points/sec and 1 point/sec resolution).",
+            "description": "Performs bpm, beat, phrase, key, loudness and peak detection. Provides waveform data (150 points/sec resolution). Set SamplerateHz and DurationSeconds before the first Process(). Beats need at least 10 seconds of audio, phrases 90 seconds to 20 minutes. After all audio is processed, call Get() with AnalyzePercent repeatedly until it returns 1. The results are available only after that.",
             "parameters": [
-                {   "Parameter": "BeatsPerMinute", "Get": true, "Set": true, "default": 0,
-                    "description": "Beats per minute."
+                {   "Parameter": "AnalyzePercent", "Get": true, "Set": false, "min": 0, "max": 1, "default": 0,
+                    "description": "Every Get() performs the next part of the analysis, then returns the progress between 0 and 1. Call it repeatedly after all audio is processed, until it returns 1. Until then no other result is available: Get() returns the default value of the parameter and GetData() returns NULL. It also returns 1 if the beat and phrase analysis fails (BeatsPerMinute is 0 then), the other results are still available in this case. No more audio can be processed after the first call."
                 },
-                {   "Parameter": "FirstBeatMs", "Get": true, "Set": true, "min": 0, "default": 0,
-                    "description": "Set(): an estimated beat grid start value to help the algorithm. Get(): where the beatgrid starts (first beat) in milliseconds."
+                {   "Parameter": "BeatsPerMinute", "Get": true, "Set": false, "min": 0, "default": 0,
+                    "description": "Beats per minute, 0 if unknown."
                 },
-                {   "Parameter": "MinBPM", "Get": true, "Set": true, "min": 10, "max": 300, "default": 60,
-                    "description": "Detected bpm will be more than or equal to this."
+                {   "Parameter": "FirstBeatMs", "Get": true, "Set": false, "min": -1, "default": -1,
+                    "description": "Where the beatgrid starts (first beat of a bar) in milliseconds. -1 if the music has no steady 4/4 beatgrid, use BeatTimes and BeatIndexes then."
                 },
-                {   "Parameter": "MaxBPM", "Get": true, "Set": true, "min": 10, "max": 500, "default": 200,
-                    "description": "Detected bpm will be less than or equal to this."
+                {   "Parameter": "Quantum", "Get": true, "Set": false, "min": 0, "max": 4, "default": 0,
+                    "description": "Beats per bar (3 or 4), 0 if unknown."
                 },
-                {   "Parameter": "PeakDecibel", "Get": true, "Set": false, "max": 0, "default": 0,
+                {   "Parameter": "NumBeats", "Get": true, "Set": false, "min": 0, "default": 0,
+                    "description": "Number of values in BeatTimes and BeatIndexes."
+                },
+                {   "Parameter": "NumPhrases", "Get": true, "Set": false, "min": 0, "default": 0,
+                    "description": "Number of values in each phrase data."
+                },
+                {   "Parameter": "PeakDecibel", "Get": true, "Set": false, "max": 0, "default": -1000,
                     "description": "Peak volume in decibels."
                 },
-                {   "Parameter": "AverageDecibel", "Get": true, "Set": false, "max": 0,
+                {   "Parameter": "AverageDecibel", "Get": true, "Set": false, "max": 0, "default": -1000,
                     "description": "Average volume in decibels."
                 },
-                {   "Parameter": "LoudPartsAverageDecibel", "Get": true, "Set": false, "max": 0,
+                {   "Parameter": "LoudPartsAverageDecibel", "Get": true, "Set": false, "max": 0, "default": -1000,
                     "description": "Average volume in decibels, but only takes the loud parts of the song into account, the quiet parts are ignored."
                 },
-                {   "Parameter": "DurationSeconds", "Get": true, "Set": true, "min": 0, "max": 86400, "default": 0,
-                    "description": "Length in seconds of the audio input. The analyzer will not be able to process more audio than this."
+                {   "Parameter": "DurationSeconds", "Get": false, "Set": true, "min": 0, "max": 7200, "default": 0,
+                    "description": "Length in seconds of the audio input, two hours maximum. Beats and phrases are not available if the audio is longer than this."
                 },
-                {   "Parameter": "DurationFrames", "Get": true, "Set": false, "min": 0, "max": 12960000, "default": 0,
+                {   "Parameter": "DurationFrames", "Get": true, "Set": false, "min": 0, "max": 1080152, "default": 0,
                     "description": "Number of bytes in the peak, average, low, mid and high waveforms."
                 },
                 {   "Parameter": "KeyIndex", "Get": true, "Set": false, "min": -1, "max": 23, "default": -1,
@@ -798,12 +811,18 @@
                 }
             ], 
             "dataparameters": [
-                { "DataParameter": "OverviewWaveform", "description": "1 point/sec waveform data displaying the average volume in decibels. Useful for displaying the overall structure of a track. Each number is a signed byte (8-bits), representing one \"pixel\". Values are between -128 and 0, in decibels." },
                 { "DataParameter": "AverageWaveform", "description": "150 points/sec waveform data displaying the average volume. Each number is an unsigned byte (8-bits), representing one \"pixel\"." },
                 { "DataParameter": "PeakWaveform", "description": "150 points/sec waveform data displaying the peak volume. Each number is an unsigned byte (8-bits), representing one \"pixel\"." },
                 { "DataParameter": "LowWaveform", "description": "150 points/sec waveform data displaying the low frequencies below 200 Hz. Each number is an unsigned byte (8-bits), representing one \"pixel\"." },
                 { "DataParameter": "MidWaveform", "description": "150 points/sec waveform data displaying the mid frequencies between 200 and 1600 Hz. Each number is an unsigned byte (8-bits), representing one \"pixel\"." },
-                { "DataParameter": "HighWaveform", "description": "150 points/sec waveform data displaying the high frequencies above 1600 Hz. Each number is an unsigned byte (8-bits), representing one \"pixel\"." }
+                { "DataParameter": "HighWaveform", "description": "150 points/sec waveform data displaying the high frequencies above 1600 Hz. Each number is an unsigned byte (8-bits), representing one \"pixel\"." },
+                { "DataParameter": "BeatTimes", "description": "Position of each beat in seconds. Each number is a 64-bit floating point number (double)." },
+                { "DataParameter": "BeatIndexes", "description": "Position of each beat in its bar, starting from 1. 0 if unknown. Each number is an unsigned byte (8-bits)." },
+                { "DataParameter": "PhraseStartSeconds", "description": "Start of each phrase in seconds. A phrase ends where the next one starts, the last phrase ends at the end of the audio. Each number is a 64-bit floating point number (double)." },
+                { "DataParameter": "PhraseTypes", "description": "Type of each phrase, an index in PhraseNames. Each number is an unsigned byte (8-bits)." },
+                { "DataParameter": "PhraseEnergyPercents", "description": "Energy of each phrase between 0 and 100. Each number is an unsigned byte (8-bits)." },
+                { "DataParameter": "PhraseConfidencies", "description": "1 if the detection of the phrase is confident, 0 otherwise. Each number is an unsigned byte (8-bits)." },
+                { "DataParameter": "PhraseSingings", "description": "1 if the phrase has singing, 0 otherwise. Each number is an unsigned byte (8-bits)." }
             ]
         },
         {

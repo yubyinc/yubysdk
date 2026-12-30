@@ -276,9 +276,9 @@ export class DemucsSeparator {
         }
         const yuby = this.#m.yuby;
         for (let offset = 0; offset < frames; offset += 1024) {
-            const count = Math.min(1024, frames - offset); // the Resampler takes 16-bit input and outputs float
+            const count = Math.min(1024, frames - offset); // the Resampler takes 16-bit input as sidechain and outputs float
             new Int16Array(yuby.memory.buffer, this.#resampleIn, count * 2).set(input.subarray(offset * 2, (offset + count) * 2));
-            yuby.call.Process(this.#resampler, this.#resampleIn, 0, this.#resampleOut, 0, count, 1);
+            yuby.call.Process(this.#resampler, 0, this.#resampleIn, this.#resampleOut, 0, count, 1);
             const created = yuby.call.Get(this.#resampler, Yuby.Parameter.FramesCreated, 0, 0), dst = new Float32Array(yuby.memory.buffer, this.#resampleOut, created * 2);
             this.#ensureCapacity(created);
             for (let n = 0, b = this.#buffered; n < created; n++, b++) {

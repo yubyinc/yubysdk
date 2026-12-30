@@ -202,11 +202,14 @@ class Yuby {
         AttackSeconds: 87, HoldSeconds: 88, ReleaseSeconds: 89, MaxDelayMs: 90, DelayMs: 91, LookAheadMs: 92, FirstBeatMs: 93, PositionMs: 94, DisplayPositionMs: 95, DisplayPositionSeconds: 96, BendOffsetMs: 97, PositionAfterSlipModeMs: 98, DurationMs: 99, DurationSeconds: 100, MsElapsedSinceLastBeat: 101, StartMs: 102, DecelerateSeconds: 103, SlipMs: 104, MsRemainingToSyncEvent: 105, PlaySynchronizedToMs: 106, PitchBendHoldMs: 107, CachePositionMs: 108,
         Octave: 109, FilterB0: 110, FilterB1: 111, FilterB2: 112, FilterA1: 113, FilterA2: 114, PitchShiftCents: 115,
         DurationFrames: 116, InputFramesNeeded: 117, PositionFrames: 118, PositionFramesPrecise: 119, FramesCreated: 120, AdvanceFrames: 121, LatencyFrames: 122, FramesPerPacket: 123, ID3FrameDataSizeBytes: 124, ImageSizeBytes: 125, StartOffsetBytes: 126,
-        TurntableBreak: 127, StartScratch: 128, JogTouchEnd: 129, JogTick: 130, JogTouchBegin: 131, MsDifference: 132, Loop: 133, MinTimeStretchRate: 134, MaxTimeStretchRate: 135, NegativeSeconds: 136, BufferSizeSeconds: 137, Initialize: 138
+        TurntableBreak: 127, StartScratch: 128, JogTouchEnd: 129, JogTick: 130, JogTouchBegin: 131, MsDifference: 132, Loop: 133, MinTimeStretchRate: 134, MaxTimeStretchRate: 135, NegativeSeconds: 136, BufferSizeSeconds: 137, Initialize: 138, NumPhrases: 139,
+        PhaseCorrectionPercent: 140, AnalyzePercent: 141
     });
 
     static StringParameter = Object.freeze({ InvalidStringParameter: 0, ErrorMessage: 1, ID3FrameName: 2, Artist: 3, Title: 4, Album: 5, ID3FrameDataAsString: 6, StemsJSON: 7 });
-    static DataParameter = Object.freeze({ InvalidDataParameter: 0, Image: 1, ID3FrameData: 2, OverviewWaveform: 3, AverageWaveform: 4, PeakWaveform: 5, LowWaveform: 6, MidWaveform: 7, HighWaveform: 8 });
+    static DataParameter = Object.freeze({ InvalidDataParameter: 0, Image: 1, ID3FrameData: 2, AverageWaveform: 4, PeakWaveform: 5, LowWaveform: 6, MidWaveform: 7, HighWaveform: 8, BeatTimes: 9, BeatIndexes: 10, PhraseStartSeconds: 11, PhraseTypes: 12, PhraseEnergyPercents: 13, PhraseConfidencies: 14, PhraseSingings: 15 });
+    static PhraseNames = Object.freeze(["Intro", "Outro", "Buildup", "Drop", "Groove", "Breakdown", "Pre-Chorus", "Post-Chorus", "Chorus", "Verse", "Bridge", "Break", "Instrumental", "Trim"]);
+    static RelaxedSIMD = WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 8, 1, 96, 3, 123, 123, 123, 1, 123, 3, 2, 1, 0, 10, 13, 1, 11, 0, 32, 0, 32, 1, 32, 2, 253, 133, 2, 11])); // (v128, v128, v128) => f32x4.relaxed_madd
 
     /**@type {WebAssembly.Memory} */memory = /** @type {any} */ (null);
     /**@type {WebAssembly.Module} */module = /** @type {any} */ (null);
@@ -243,6 +246,7 @@ class Yuby {
             let instance, module;
             if (typeof source === "string") {
                 const files = (typeof SharedArrayBuffer !== 'undefined') && (memory.buffer instanceof SharedArrayBuffer) ? [ 'yuby.shared.wasm.gz', 'yuby.shared.wasm' ] : [ 'yuby.wasm.gz', 'yuby.wasm' ];
+                if (Yuby.RelaxedSIMD) files.unshift(...files.map((file) => file.replace('yuby.', 'yuby.relaxed.')));
                 for (const file of files) {
                     const response = await fetch(`${source.replace(/\/$/, "")}/` + file);
                     if (!response.ok) continue;

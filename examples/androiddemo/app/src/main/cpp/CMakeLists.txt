@@ -16,3 +16,6 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
         "${YUBY_ROOT}/io")
 
 target_link_libraries(${CMAKE_PROJECT_NAME} yuby android log dl)
+
+# maximum optimization for speed in every build but Debug (Gradle's release is RelWithDebInfo, -O2), never for size
+target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE $<$<NOT:$<CONFIG:Debug>>:-O3>)

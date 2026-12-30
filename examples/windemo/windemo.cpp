@@ -149,8 +149,8 @@ void analyzerDemo(const char *mp3path) {
     free(floatbuf);
     free(pcmbuf);
     
-    // get some useful information
     if (success) {
+        while (yuby::Get(analyzer, yuby::AnalyzePercent) < 1.0);
         OutputDebugStringA(("bpm: " + std::to_string(yuby::Get(analyzer, yuby::BeatsPerMinute)) + "\n").c_str());
         OutputDebugStringA(("loudness: " + std::to_string(yuby::Get(analyzer, yuby::LoudPartsAverageDecibel)) + " db\n").c_str());
     }

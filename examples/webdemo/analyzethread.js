@@ -34,9 +34,10 @@ async function analyze(e) {
         if (!yuby.call.Process(analyzer.pointer, floatbuf, 0, 0, 0, f, 1)) { processed = false; break; }
     }
 
-    // Show some results.
-    if (processed) console.log("bpm: " + analyzer.Get(Yuby.Parameter.BeatsPerMinute), "loudness: " + analyzer.Get(Yuby.Parameter.LoudPartsAverageDecibel));
-    else console.error("analyze error");
+    if (processed) {
+        while (analyzer.Get(Yuby.Parameter.AnalyzePercent) < 1);
+        console.log("bpm: " + analyzer.Get(Yuby.Parameter.BeatsPerMinute), "loudness: " + analyzer.Get(Yuby.Parameter.LoudPartsAverageDecibel));
+    } else console.error("analyze error");
     close();
     // No cleanup or dealloc? close() shuts down this Worker along with everything in it.
 }

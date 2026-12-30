@@ -132,8 +132,8 @@ void analyzerDemo(const char *mp3path) {
     free(floatbuf);
     free(pcmbuf);
     
-    // get some useful information
     if (success) {
+        while (yuby::Get(analyzer, yuby::AnalyzePercent) < 1.0);
         printf("bpm: %f\n", yuby::Get(analyzer, yuby::BeatsPerMinute));
         printf("loudness: %f db\n", yuby::Get(analyzer, yuby::LoudPartsAverageDecibel));
     }
